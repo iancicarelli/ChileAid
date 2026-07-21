@@ -1,0 +1,10 @@
+# Dependencias de la suite de pruebas de humo y E2E (raíz del repo).
+# Las pruebas de integración viven en chileaid-backend/tests y usan
+# chileaid-backend/requirements-dev.txt.
+pytest>=8.0
+httpx>=0.27
+# E2E (Gherkin + navegador). pytest-bdd >= 8 usa el parser oficial de Gherkin,
+# necesario para los .feature escritos en español (`# language: es`).
+pytest-bdd>=8.1
+playwright>=1.45
+pytest-playwright>=0.5
