@@ -32,6 +32,12 @@ class Settings(BaseSettings):
     # parseo JSON que pydantic-settings aplica a los tipos lista en env vars.
     CORS_ORIGINS: str = "http://localhost:3000"
 
+    # Prefijo bajo el que el proxy publica la API (en la VPS, Caddy sirve
+    # `https://chileaid.testarossa.cl/api/*` y le quita `/api` antes de
+    # reenviar). Solo afecta a las URLs que FastAPI genera, como el
+    # `openapi.json` de Swagger (`/api/docs`); las rutas siguen siendo `/auth/...`.
+    ROOT_PATH: str = ""
+
     # Geocoding (Nominatim / OpenStreetMap). Público por defecto; apuntar a una
     # instancia self-host para volumen alto. El `User-Agent` identifica la app,
     # requisito de la política de uso de Nominatim.
@@ -46,6 +52,10 @@ class Settings(BaseSettings):
     DEMO_DONOR_EMAIL: str = "pedro.soto@gmail.com"
     DEMO_ORG_EMAIL: str = "bomberos.losangeles@chileaid.cl"
     DEMO_ADMIN_EMAIL: str = "admin@chileaid.cl"
+    # En demo no hay S3: todos los documentos se "descargan" desde este PDF de
+    # ejemplo, servido por el frontend (`public/demo/`). Ruta relativa al origen
+    # del frontend, que es donde el navegador abre el link.
+    DEMO_DOCUMENT_URL: str = "/demo/documento-ejemplo.pdf"
 
     # `.env` es opcional (en prod las vars vienen del compose); `extra=ignore`
     # evita fallar si el entorno trae otras variables no declaradas aquí.

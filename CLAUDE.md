@@ -16,12 +16,15 @@ Domain docs (Spanish) live in `documentación/`: `CU.md` (20 use cases), `TC.md`
 
 ## Commands
 
-Full stack (from repo root; needs a root `.env` with `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `SECRET_KEY`, `ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `S3_*`). `docker-compose.override.yml` switches images to local builds:
+Full stack (from repo root; `cp .env.example .env` first). `docker-compose.yml` is the **VPS** compose (no published ports, joins the external `proxy` network of the `vps-proxy` repo); `docker-compose.override.yml` is auto-applied locally and publishes 8000/3000 without `proxy`:
 
 ```bash
-docker compose up -d --build        # db → backend (alembic upgrade head) → seed → frontend
-docker compose down -v && docker compose up -d --build   # reset DB to fresh seed
+docker compose up -d --build        # local: db → seed (alembic upgrade + seed) → backend → frontend
+docker compose down -v && docker compose up -d --build   # local only: reset DB to fresh seed
+deploy/deploy.sh                    # VPS: build + up --wait (adds the "demo" profile if DEMO_MODE=true)
 ```
+
+Deployment to `chileaid.testarossa.cl` (Caddy routes `/` → web, `/api/*` → API with the prefix stripped, hence `ROOT_PATH=/api`) is documented step by step in `deploy/README.md`. Keep the explicit `postgresql+psycopg2://` driver in `DATABASE_URL`: dependencies are unpinned and SQLAlchemy ≥2.1 defaults `postgresql://` to psycopg v3, which isn't installed.
 
 Backend (`cd chileaid-backend`):
 
@@ -54,6 +57,14 @@ pytest e2e                                 # add --headed to watch
 ```
 
 Env overrides: `API_BASE_URL`, `FRONT_BASE_URL`, `SMOKE_{DONOR,ORG,ADMIN}_{EMAIL,PASSWORD}` (defaults are seed accounts in `tests/helpers.py`). Login is rate-limited to 5/min per IP — repeated smoke/E2E runs can hit 429; wait a minute.
+
+## Demo mode (portfolio version)
+
+`DEMO_MODE=true` (one `.env` var, fed to the backend as `DEMO_MODE` and to Nuxt as `NUXT_PUBLIC_DEMO_MODE`) turns the app into the recruiter demo; `false` is the full app. The same code serves both (`main` = demo deployment, `develop` = full version), so new features must keep working with the flag off.
+
+- `POST /auth/demo/{role}` issues the normal JWT for a fixed seed account (`DEMO_*_EMAIL` settings); 404 when the flag is off. `/login` renders `DemoRolePicker` instead of `LoginForm`; `DemoBanner` in the role layouts offers "Cambiar rol".
+- Disabled in demo via `dependencies/demo.py::forbid_in_demo` (403): registration and document upload. Document listings return `DEMO_DOCUMENT_URL` (a static PDF in `chileaid-frontend/public/demo/`) instead of S3 presigned URLs. `middleware/demo.global.ts` redirects `/register/*` to `/login`.
+- `reset_demo.py` wipes all tables and re-runs `seed(db)` in one transaction; it refuses to run unless `DEMO_MODE=true`. The `demo-reset` compose service (profile `demo`) runs it every `DEMO_RESET_INTERVAL_SECONDS`.
 
 ## Backend architecture
 

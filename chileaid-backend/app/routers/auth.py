@@ -11,6 +11,7 @@ from app.core.limiter import limiter
 from app.core.security import create_access_token, verify_password
 from app.db.database import get_db
 from app.dependencies.auth import get_current_user
+from app.dependencies.demo import forbid_in_demo
 from app.models import Organization, User, UserRole
 from app.schemas.auth import (
     LoginRequest,
@@ -23,6 +24,8 @@ from app.schemas.auth import (
 from app.services.org_service import register_donor, register_organization
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+_DEMO_NO_REGISTER = "El registro está deshabilitado en la demo. Elige un rol para entrar."
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -93,6 +96,7 @@ def demo_login(role: UserRole, db: Session = Depends(get_db)) -> TokenResponse:
 
 @router.post(
     "/register/donor",
+    dependencies=[Depends(forbid_in_demo(_DEMO_NO_REGISTER))],
     response_model=TokenResponse,
     status_code=status.HTTP_201_CREATED,
 )
@@ -106,6 +110,7 @@ def register_donor_endpoint(
 
 @router.post(
     "/register/org",
+    dependencies=[Depends(forbid_in_demo(_DEMO_NO_REGISTER))],
     response_model=RegisterResult,
     status_code=status.HTTP_201_CREATED,
 )

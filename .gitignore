@@ -1,0 +1,7 @@
+# Secretos del compose (copiar .env.example → .env)
+.env
+
+# Artefactos de Python (p. ej. la suite tests/ de la raíz)
+__pycache__/
+*.py[cod]
+.pytest_cache/

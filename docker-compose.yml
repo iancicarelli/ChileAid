@@ -1,4 +1,22 @@
-version: '3.8'
+# Compose de la VPS (detrás del Caddy compartido del repo vps-proxy). En la VPS se
+# usa SOLO este archivo:
+#   deploy/deploy.sh        (o: docker compose -f docker-compose.yml up -d --build)
+# En local, `docker compose up` le suma docker-compose.override.yml (puertos
+# 8000/3000, sin la red `proxy`).
+#
+# - Nada publica puertos: desde internet solo se llega por Caddy, que encuentra
+#   la web y la API por su alias en la red `proxy` (deploy/chileaid.caddy).
+# - Sin container_name: dos ambientes (p. ej. demo y develop) pueden convivir en
+#   la VPS separados por COMPOSE_PROJECT_NAME y alias distintos (ver .env.example).
+# - Orden de arranque: db (healthy) → seed (migra + datos, termina) → backend → frontend.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"   # sin tope, los logs de Docker llenan el disco de la VPS
+    max-file: "3"
+
+x-db-url: &db-url postgresql+psycopg2://${DB_USER:?falta DB_USER en .env}:${DB_PASSWORD:?falta DB_PASSWORD en .env}@db:5432/${DB_NAME:?falta DB_NAME en .env}
 
 services:
   db:
@@ -11,58 +29,112 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
+    logging: *logging
+
+  # Migraciones + seed (idempotente: si el admin existe no inserta nada). Corre
+  # ANTES que el backend para que solo un proceso aplique las migraciones.
+  seed:
+    build: ./chileaid-backend
+    command: sh -c "alembic upgrade head && python seed.py"
+    restart: "no"
+    environment:
+      DATABASE_URL: *db-url
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
 
   backend:
-    image: ${REGISTRY_IMAGE}/backend:${IMAGE_TAG:-latest}
+    build: ./chileaid-backend
     restart: unless-stopped
-    ports:
-      - "8000:8000"
     environment:
-      - DATABASE_URL=postgresql://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}
-      - SECRET_KEY=${SECRET_KEY}
-      - ALGORITHM=${ALGORITHM}
-      - ACCESS_TOKEN_EXPIRE_MINUTES=${ACCESS_TOKEN_EXPIRE_MINUTES}
-      - CORS_ORIGINS=${CORS_ORIGINS:-https://chileaid.armin.moe}
+      DATABASE_URL: *db-url
+      SECRET_KEY: ${SECRET_KEY:?falta SECRET_KEY en .env}
+      ALGORITHM: ${ALGORITHM:-HS256}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-10080}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://chileaid.testarossa.cl}
+      # Caddy publica la API bajo /api y le quita el prefijo (Swagger en /api/docs).
+      ROOT_PATH: ${ROOT_PATH:-/api}
+      # uvicorn solo acepta X-Forwarded-For desde la red `proxy` (Caddy). Sin esto,
+      # todos los visitantes tendrían la IP del proxy y compartirían el rate limit.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.30.0.0/24}
       # Versión portafolio: acceso por rol sin contraseña (ver /auth/demo/{rol}).
-      - DEMO_MODE=${DEMO_MODE:-false}
-      - S3_ENDPOINT_URL=${S3_ENDPOINT_URL}
-      - S3_ACCESS_KEY=${S3_ACCESS_KEY}
-      - S3_SECRET_KEY=${S3_SECRET_KEY}
-      - S3_BUCKET_NAME=${S3_BUCKET_NAME}
-      - S3_REGION=${S3_REGION}
+      DEMO_MODE: ${DEMO_MODE:-false}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-}
+      S3_REGION: ${S3_REGION:-}
     depends_on:
-      db:
-        condition: service_healthy
-
-  seed:
-    image: ${REGISTRY_IMAGE}/backend:${IMAGE_TAG:-latest}
-    command: sh -c "alembic upgrade head && python seed.py"
-    environment:
-      - DATABASE_URL=postgresql://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}
-      - S3_ENDPOINT_URL=${S3_ENDPOINT_URL}
-      - S3_ACCESS_KEY=${S3_ACCESS_KEY}
-      - S3_SECRET_KEY=${S3_SECRET_KEY}
-      - S3_BUCKET_NAME=${S3_BUCKET_NAME}
-      - S3_REGION=${S3_REGION}
-    depends_on:
-      db:
-        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    networks:
+      default:
+      proxy:
+        # Alias con el que Caddy encuentra ESTE ambiente. Único en toda la VPS.
+        aliases: ["${PROXY_ALIAS_API:-chileaid-api}"]
+    logging: *logging
 
   frontend:
-    image: ${REGISTRY_IMAGE}/frontend:${IMAGE_TAG:-latest}
+    build: ./chileaid-frontend
     restart: unless-stopped
-    ports:
-      - "3000:3000"
     environment:
-      - NUXT_PUBLIC_API_BASE=${NUXT_PUBLIC_API_BASE:-https://api.armin.moe}
-      - NUXT_API_BASE_SERVER=${NUXT_API_BASE_SERVER:-http://backend:8000}
-      - NUXT_PUBLIC_DEMO_MODE=${DEMO_MODE:-false}
+      # Navegador: misma origen, la API cuelga de /api (sin CORS).
+      NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE:-https://chileaid.testarossa.cl/api}
+      # SSR (dentro del contenedor): directo al backend por la red interna.
+      NUXT_API_BASE_SERVER: http://backend:8000
+      NUXT_PUBLIC_DEMO_MODE: ${DEMO_MODE:-false}
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    networks:
+      default:
+      proxy:
+        aliases: ["${PROXY_ALIAS_WEB:-chileaid-web}"]
+    logging: *logging
+
+  # Versión portafolio: reinicia la base al estado del seed cada
+  # DEMO_RESET_INTERVAL_SECONDS (por defecto 6 h). Solo arranca con el perfil
+  # "demo" (deploy/deploy.sh lo activa si DEMO_MODE=true) y `reset_demo.py`
+  # además se niega a correr si DEMO_MODE no es "true".
+  demo-reset:
+    build: ./chileaid-backend
+    profiles: ["demo"]
+    restart: unless-stopped
+    command: >
+      sh -c 'while true; do
+               sleep "$${DEMO_RESET_INTERVAL_SECONDS}";
+               python reset_demo.py;
+             done'
+    environment:
+      DATABASE_URL: *db-url
+      DEMO_MODE: ${DEMO_MODE:-false}
+      DEMO_RESET_INTERVAL_SECONDS: ${DEMO_RESET_INTERVAL_SECONDS:-21600}
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    logging: *logging
+
+networks:
+  # La crea el repo vps-proxy (Caddy). Si no existe, `up` falla: levantar primero el proxy.
+  proxy:
+    external: true
 
 volumes:
   pgdata:

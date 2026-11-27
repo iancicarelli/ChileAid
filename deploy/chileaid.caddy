@@ -1,0 +1,33 @@
+# Sitio de ChileAid para el Caddy compartido de la VPS (repo vps-proxy).
+# Instalar: COPIAR a /srv/proxy/sites/ (no symlink: el contenedor de Caddy solo monta ./sites), luego
+#   cd /srv/proxy
+#   docker compose exec -w /etc/caddy caddy caddy validate && docker compose exec -w /etc/caddy caddy caddy reload
+# Los alias son PROXY_ALIAS_WEB / PROXY_ALIAS_API del .env (defaults: chileaid-web / chileaid-api).
+
+# Cabeceras de seguridad. Nombre con prefijo: los snippets son globales en el Caddy
+# compartido y no deben chocar con los de otros proyectos.
+(chileaid_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		-Server
+	}
+}
+
+# Versión portafolio (rama main, DEMO_MODE=true).
+# Un solo origen: la web en / y la API en /api/* (Caddy quita el prefijo), así el
+# navegador no hace peticiones cross-origin y no depende de CORS.
+chileaid.testarossa.cl {
+	import chileaid_headers
+	encode zstd gzip
+
+	handle_path /api/* {
+		reverse_proxy chileaid-api:8000
+	}
+
+	handle {
+		reverse_proxy chileaid-web:3000
+	}
+}

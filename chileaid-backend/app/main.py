@@ -30,7 +30,7 @@ async def lifespan(app: FastAPI):
     # Apagado: nada que limpiar por ahora.
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(lifespan=lifespan, root_path=settings.ROOT_PATH)
 
 # Rate limiting (§2.3): estado del limiter + handler del 429 para los endpoints
 # que lo usan (hoy solo POST /auth/login, ver routers/auth.py).

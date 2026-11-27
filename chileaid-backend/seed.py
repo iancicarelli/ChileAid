@@ -13,6 +13,7 @@ from datetime import date
 
 from passlib.context import CryptContext
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.db.database import SessionLocal
 from app.models import (
@@ -237,11 +238,15 @@ CENTROS: list[dict] = [
 ]
 
 
-def seed() -> None:
+def seed(db: Session | None = None) -> None:
     # Requiere que las migraciones ya estén aplicadas (`alembic upgrade head`,
     # §2.4). El servicio `seed` de docker-compose lo hace antes de llamar a
     # este script; en dev local corré `alembic upgrade head` antes de `python seed.py`.
-    db = SessionLocal()
+    #
+    # `db` opcional: `reset_demo.py` pasa su propia sesión (con las tablas ya
+    # vaciadas sin commit) para que borrado + seed queden en UNA transacción.
+    owns_session = db is None
+    db = db or SessionLocal()
     try:
         # --- Idempotencia: si el admin ya existe, no hacemos nada ---
         if db.scalar(select(User).where(User.email == ADMIN_EMAIL)):
@@ -382,7 +387,8 @@ def seed() -> None:
         print(f"✗ Error durante el seed, se revirtió todo: {exc}", file=sys.stderr)
         raise
     finally:
-        db.close()
+        if owns_session:
+            db.close()
 
 
 if __name__ == "__main__":

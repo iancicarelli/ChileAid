@@ -1,18 +1,25 @@
-
+# Solo desarrollo local: `docker compose up` lo aplica solo. NO usarlo en la VPS
+# (allí: `docker compose -f docker-compose.yml ...` o deploy/deploy.sh).
+# Publica los puertos en el host y saca a los servicios de la red `proxy`, así
+# no hace falta tener el Caddy de vps-proxy corriendo.
 services:
   backend:
-    image: !reset null
-    build: ./chileaid-backend
-
-  seed:
-    image: !reset null
-    build: ./chileaid-backend
+    ports:
+      - "8000:8000"
+    environment:
+      CORS_ORIGINS: http://localhost:3000
+      ROOT_PATH: ""
+    networks: !override
+      default:
 
   frontend:
-    image: !reset null
-    build: ./chileaid-frontend
+    ports:
+      - "3000:3000"
     environment:
       # Navegador: llega al backend por el puerto publicado en el host.
-      - NUXT_PUBLIC_API_BASE=http://localhost:8000
-      # SSR (dentro del contenedor): llega al backend por la red interna de Compose.
-      - NUXT_API_BASE_SERVER=http://backend:8000
+      NUXT_PUBLIC_API_BASE: http://localhost:8000
+    networks: !override
+      default:
+
+networks:
+  proxy: !reset {}

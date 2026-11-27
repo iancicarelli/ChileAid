@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { orgDocumentService, type OrgDocumentDTO } from '~/services/orgDocumentService'
+import { isDemoEnabled } from '~/utils/demo'
 
 const TIPOS_PERMITIDOS = ['pdf', 'jpg', 'jpeg']
 
@@ -16,6 +17,8 @@ export function useOrgDocumentsViewModel() {
   const isUploading = ref(false)
   const uploadError = ref<string | null>(null)
   const uploadSuccess = ref(false)
+  /** En la demo no hay almacenamiento S3: se listan documentos pero no se suben. */
+  const isDemoMode = isDemoEnabled(useRuntimeConfig().public.demoMode)
 
   async function loadDocuments(): Promise<void> {
     isLoading.value = true
@@ -63,6 +66,7 @@ export function useOrgDocumentsViewModel() {
     isUploading,
     uploadError,
     uploadSuccess,
+    isDemoMode,
     loadDocuments,
     uploadDocument
   }

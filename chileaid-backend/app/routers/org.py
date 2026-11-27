@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.db.database import get_db
 from app.dependencies.auth import get_current_organization_id, require_role
+from app.dependencies.demo import forbid_in_demo
 from app.models import User, UserRole
 from app.schemas.document import (
     DocumentUploadURLRequest,
@@ -73,6 +74,8 @@ from app.services.reception_service import (
 )
 
 router = APIRouter(prefix="/org", tags=["org"])
+
+_DEMO_NO_UPLOAD = "La subida de documentos está deshabilitada en la demo."
 
 
 @router.get("/center", response_model=OrgCenterDTO)
@@ -279,7 +282,11 @@ def list_documents(
     return svc_list_documents(db, organization_id)
 
 
-@router.post("/documents/upload-url", response_model=DocumentUploadURLResponse)
+@router.post(
+    "/documents/upload-url",
+    response_model=DocumentUploadURLResponse,
+    dependencies=[Depends(forbid_in_demo(_DEMO_NO_UPLOAD))],
+)
 def request_upload_url(
     payload: DocumentUploadURLRequest,
     organization_id: uuid.UUID = Depends(get_current_organization_id),
@@ -288,7 +295,12 @@ def request_upload_url(
     return svc_get_upload_url(organization_id, payload.nombre_archivo, payload.tipo)
 
 
-@router.post("/documents", response_model=OrgDocumentDTO, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/documents",
+    response_model=OrgDocumentDTO,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(forbid_in_demo(_DEMO_NO_UPLOAD))],
+)
 def save_document_record(
     payload: SaveDocumentRequest,
     organization_id: uuid.UUID = Depends(get_current_organization_id),

@@ -17,6 +17,7 @@ const {
   isUploading,
   uploadError,
   uploadSuccess,
+  isDemoMode,
   loadDocuments,
   uploadDocument
 } = useOrgDocumentsViewModel()
@@ -42,15 +43,16 @@ function onFileChange(event: Event): void {
           Documentos de respaldo
         </h2>
         <p class="mt-1 text-sm text-slate-500">
-          PDF o JPG — máx. un archivo por subida
+          {{ isDemoMode ? 'La subida está deshabilitada en la demo' : 'PDF o JPG — máx. un archivo por subida' }}
         </p>
       </div>
 
-      <!-- Botón de subida -->
+      <!-- Botón de subida (oculto en la demo: no hay almacenamiento) -->
       <label
+        v-if="!isDemoMode"
         class="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-navy-800 px-4 py-2
                font-display text-xs font-bold uppercase tracking-widest text-white
-               transition-colors hover:bg-navy-700 disabled:opacity-50"
+               transition-colors hover:bg-navy-600 disabled:opacity-50"
         :class="isUploading ? 'pointer-events-none opacity-60' : ''"
       >
         <svg

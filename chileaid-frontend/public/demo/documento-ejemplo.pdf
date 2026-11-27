@@ -1,0 +1,71 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 798 >>
+stream
+BT
+0 0.15 0.46 rg
+72 760 Td
+/F1 28 Tf
+(Chile Aid - Documento de ejemplo) Tj
+0.2 0.25 0.33 rg
+0 -22 Td
+/F1 13 Tf
+(Esta es la version demo de Chile Aid \(portafolio\).) Tj
+0 -22 Td
+/F1 13 Tf
+() Tj
+0 -22 Td
+/F1 13 Tf
+(En la plataforma real, cada organizacion sube aqui sus documentos de) Tj
+0 -22 Td
+/F1 13 Tf
+(respaldo \(personalidad juridica, RUT, carta de la municipalidad\) y el) Tj
+0 -22 Td
+/F1 13 Tf
+(equipo administrador los revisa antes de aprobarla.) Tj
+0 -22 Td
+/F1 13 Tf
+() Tj
+0 -22 Td
+/F1 13 Tf
+(En la demo no se almacenan archivos: todos los documentos de las) Tj
+0 -22 Td
+/F1 13 Tf
+(organizaciones de prueba abren este PDF.) Tj
+0 -22 Td
+/F1 13 Tf
+() Tj
+0 -18 Td
+/F1 11 Tf
+(Datos ficticios. Ningun dato de este documento corresponde a una) Tj
+0 -18 Td
+/F1 11 Tf
+(organizacion real.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001090 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1187
+%%EOF

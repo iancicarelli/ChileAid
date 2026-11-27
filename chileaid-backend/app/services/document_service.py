@@ -13,6 +13,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models import DocumentType, OrganizationDocument
 from app.schemas.document import (
     DocumentUploadURLResponse,
@@ -26,7 +27,12 @@ from app.services.storage_service import (
 
 
 def _to_dto(doc: OrganizationDocument) -> OrgDocumentDTO:
-    url = generate_presigned_download_url(doc.ruta) or ""
+    # En demo no hay bucket (y los documentos del seed no existen en S3): se
+    # sirve un PDF de ejemplo en vez de firmar una URL que no llevaría a nada.
+    if settings.DEMO_MODE:
+        url = settings.DEMO_DOCUMENT_URL
+    else:
+        url = generate_presigned_download_url(doc.ruta) or ""
     return OrgDocumentDTO(
         id=str(doc.id),
         nombre_archivo=doc.nombre_archivo,
