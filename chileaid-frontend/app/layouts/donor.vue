@@ -8,11 +8,13 @@
  * quedar tapado.
  */
 import DonorNavbar from '~/components/donor/DonorNavbar.vue'
+import DemoBanner from '~/components/shared/DemoBanner.vue'
 </script>
 
 <template>
   <div class="min-h-screen bg-[#f0f4ff] pb-20 pt-0 md:pb-0 md:pt-14">
     <DonorNavbar />
+    <DemoBanner />
     <slot />
   </div>
 </template>

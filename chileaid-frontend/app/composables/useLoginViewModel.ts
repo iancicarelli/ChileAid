@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { authService, type AuthResult, type AuthRole } from '~/services/authService'
+import { isDemoEnabled } from '~/utils/demo'
 
 /** Área de inicio de cada rol tras autenticarse. */
 const ROUTE_BY_ROLE: Record<AuthRole, string> = {
@@ -86,6 +87,38 @@ export function useLoginViewModel() {
     }
   }
 
+  // --- Modo demo (versión portafolio) ---
+
+  /** Con el modo demo activo, el login es un selector de rol (sin contraseña). */
+  const isDemoMode = computed(() => isDemoEnabled(useRuntimeConfig().public.demoMode))
+
+  /** Rol cuyo acceso demo está en curso (para el spinner de esa tarjeta). */
+  const demoLoadingRole = ref<AuthRole | null>(null)
+
+  /**
+   * Entra como `role` con la cuenta demo. Respeta `?redirect=` solo si apunta al
+   * área de ese rol (p. ej. "Donar" desde el mapa → `/donor/...` al elegir
+   * Donante); si no, el middleware del área rebotaría de vuelta al login.
+   */
+  async function onDemoAccess(role: AuthRole): Promise<void> {
+    if (demoLoadingRole.value) return
+    demoLoadingRole.value = role
+    error.value = null
+    try {
+      const result = await authService.demoLogin(role)
+      if (result.success && result.token && result.role) {
+        login(result.token, result.role)
+        const redirect = safeRedirect(route.query.redirect)
+        const home = ROUTE_BY_ROLE[result.role]
+        await navigateTo(redirect?.startsWith(home) ? redirect : home)
+      } else {
+        error.value = result.error ?? 'No se pudo abrir la demo.'
+      }
+    } finally {
+      demoLoadingRole.value = null
+    }
+  }
+
   // --- Intenciones secundarias (placeholder hasta tener rutas/API) ---
 
   function onDonorAccess(): void {
@@ -103,8 +136,11 @@ export function useLoginViewModel() {
     isLoading,
     error,
     isFormValid,
+    isDemoMode,
+    demoLoadingRole,
     // acciones
     onSubmit,
+    onDemoAccess,
     onDonorAccess,
     onOrgAccess
   }

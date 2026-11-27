@@ -8,11 +8,13 @@
  * quedar tapado.
  */
 import AdminNavbar from '~/components/admin/AdminNavbar.vue'
+import DemoBanner from '~/components/shared/DemoBanner.vue'
 </script>
 
 <template>
   <div class="min-h-screen bg-[#f0f4ff] pb-20 pt-0 md:pb-0 md:pt-14">
     <AdminNavbar />
+    <DemoBanner />
     <slot />
   </div>
 </template>

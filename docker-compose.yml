@@ -27,6 +27,8 @@ services:
       - ALGORITHM=${ALGORITHM}
       - ACCESS_TOKEN_EXPIRE_MINUTES=${ACCESS_TOKEN_EXPIRE_MINUTES}
       - CORS_ORIGINS=${CORS_ORIGINS:-https://chileaid.armin.moe}
+      # Versión portafolio: acceso por rol sin contraseña (ver /auth/demo/{rol}).
+      - DEMO_MODE=${DEMO_MODE:-false}
       - S3_ENDPOINT_URL=${S3_ENDPOINT_URL}
       - S3_ACCESS_KEY=${S3_ACCESS_KEY}
       - S3_SECRET_KEY=${S3_SECRET_KEY}
@@ -58,6 +60,7 @@ services:
     environment:
       - NUXT_PUBLIC_API_BASE=${NUXT_PUBLIC_API_BASE:-https://api.armin.moe}
       - NUXT_API_BASE_SERVER=${NUXT_API_BASE_SERVER:-http://backend:8000}
+      - NUXT_PUBLIC_DEMO_MODE=${DEMO_MODE:-false}
     depends_on:
       - backend
 

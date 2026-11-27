@@ -107,6 +107,23 @@ export interface RegisterResult {
   error?: string
 }
 
+/**
+ * Adapta el `access_token` del backend a `AuthResult`. El `role` no viene en el
+ * body: viaja como claim del JWT, que se decodifica (sin validar firma) solo
+ * para enrutar; la autorización real la valida el backend en cada request.
+ */
+function toAuthResult(token: string): AuthResult {
+  const claimRole = decodeJwtPayload(token)?.role
+  let role: AuthRole
+  if (claimRole === 'donor' || claimRole === 'org' || claimRole === 'admin') {
+    role = claimRole
+  } else {
+    console.warn('[ChileAid] El JWT no trae un "role" válido; se asume "donor".')
+    role = 'donor'
+  }
+  return { success: true, token, role }
+}
+
 export const authService = {
   /**
    * Autentica a un usuario contra `POST /auth/login`.
@@ -127,22 +144,29 @@ export const authService = {
         }
       })
 
-      const payload = decodeJwtPayload(data.access_token)
-      const claimRole = payload?.role
-      let role: AuthRole
-      if (claimRole === 'donor' || claimRole === 'org' || claimRole === 'admin') {
-        role = claimRole
-      } else {
-        console.warn('[ChileAid] El JWT no trae un "role" válido; se asume "donor".')
-        role = 'donor'
-      }
-
-      return { success: true, token: data.access_token, role }
+      return toAuthResult(data.access_token)
     } catch (err) {
       const detail = (err as { data?: { detail?: string } })?.data?.detail
       return {
         success: false,
         error: detail ?? 'No se pudo iniciar sesión. Verifica tu correo y contraseña.'
+      }
+    }
+  },
+
+  /**
+   * Acceso demo (versión portafolio) contra `POST /auth/demo/{rol}`: el backend
+   * emite el JWT de una cuenta fija del seed sin pedir contraseña. Solo
+   * responde con `DEMO_MODE=true`; si no, 404.
+   */
+  async demoLogin(role: AuthRole): Promise<AuthResult> {
+    try {
+      const data = await apiFetch<LoginResponse>(`/auth/demo/${role}`, { method: 'POST' })
+      return toAuthResult(data.access_token)
+    } catch (err) {
+      return {
+        success: false,
+        error: apiErrorMessage(err, 'No se pudo abrir la demo. Intenta de nuevo en unos segundos.')
       }
     }
   },

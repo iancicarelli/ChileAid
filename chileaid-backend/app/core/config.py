@@ -38,6 +38,15 @@ class Settings(BaseSettings):
     NOMINATIM_URL: str = "https://nominatim.openstreetmap.org"
     NOMINATIM_USER_AGENT: str = "ChileAid/1.0 (https://chileaid.armin.moe)"
 
+    # Modo demo (versión de portafolio): habilita `POST /auth/demo/{rol}`, que
+    # emite un JWT de una cuenta fija del seed sin pedir contraseña. Apagado por
+    # defecto; con `False` el endpoint responde 404 y la app exige login real.
+    # Los emails apuntan a cuentas que crea `seed.py`.
+    DEMO_MODE: bool = False
+    DEMO_DONOR_EMAIL: str = "pedro.soto@gmail.com"
+    DEMO_ORG_EMAIL: str = "bomberos.losangeles@chileaid.cl"
+    DEMO_ADMIN_EMAIL: str = "admin@chileaid.cl"
+
     # `.env` es opcional (en prod las vars vienen del compose); `extra=ignore`
     # evita fallar si el entorno trae otras variables no declaradas aquí.
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

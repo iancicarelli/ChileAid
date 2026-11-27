@@ -17,7 +17,12 @@ export default defineNuxtConfig({
     apiBaseServer,
     public: {
       // Público: expuesto al navegador. Override: NUXT_PUBLIC_API_BASE.
-      apiBase
+      apiBase,
+      // Modo demo (versión portafolio): el login muestra un selector de rol en
+      // vez del formulario y se ocultan los registros. Se lee en runtime, así
+      // la misma imagen sirve para ambas versiones. Override:
+      // NUXT_PUBLIC_DEMO_MODE=true (debe ir junto a DEMO_MODE=true del backend).
+      demoMode: false
     }
   },
 

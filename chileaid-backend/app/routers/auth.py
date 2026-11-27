@@ -1,4 +1,4 @@
-"""Router de autenticación: login (CU-09) y registro de organización (CU-01)."""
+"""Router de autenticación: login (CU-09), registro (CU-01) y acceso demo."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.limiter import limiter
 from app.core.security import create_access_token, verify_password
 from app.db.database import get_db
@@ -45,16 +46,49 @@ def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    payload: dict = {"sub": str(user.id), "role": user.role.value}
+    return TokenResponse(access_token=_issue_token(db, user))
 
-    # Si es organización, incrustar su organization_id para que los endpoints
-    # de org resuelvan el contexto del token sin otra consulta.
+
+def _issue_token(db: Session, user: User) -> str:
+    """Arma el JWT de `user`: `sub` (user.id), `role` y, solo para orgs,
+    `organization_id` (los endpoints de org resuelven su contexto desde el
+    claim sin otra consulta)."""
+    payload: dict = {"sub": str(user.id), "role": user.role.value}
     if user.role == UserRole.ORG:
         org = db.scalar(select(Organization).where(Organization.user_id == user.id))
         if org is not None:
             payload["organization_id"] = str(org.id)
+    return create_access_token(payload)
 
-    return TokenResponse(access_token=create_access_token(payload))
+
+def _demo_email(role: UserRole) -> str:
+    return {
+        UserRole.DONOR: settings.DEMO_DONOR_EMAIL,
+        UserRole.ORG: settings.DEMO_ORG_EMAIL,
+        UserRole.ADMIN: settings.DEMO_ADMIN_EMAIL,
+    }[role]
+
+
+@router.post("/demo/{role}", response_model=TokenResponse)
+def demo_login(role: UserRole, db: Session = Depends(get_db)) -> TokenResponse:
+    """Acceso sin contraseña a una cuenta fija del seed (versión de portafolio).
+
+    Solo existe con `DEMO_MODE=true`: si no, responde 404 como cualquier ruta
+    inexistente. Emite el mismo JWT que `/auth/login` para la cuenta demo del
+    `role` pedido, así el resto de la app (dependencies, guards del frontend)
+    no distingue una sesión demo de una real. 503 si la cuenta demo no existe
+    (seed sin aplicar o email mal configurado); 422 si el rol no es válido.
+    """
+    if not settings.DEMO_MODE:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+
+    user = db.scalar(select(User).where(User.email == _demo_email(role)))
+    if user is None or user.role != role:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="La cuenta demo no está disponible. ¿Se aplicó el seed?",
+        )
+    return TokenResponse(access_token=_issue_token(db, user))
 
 
 @router.post(

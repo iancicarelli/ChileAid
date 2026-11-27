@@ -6,6 +6,7 @@ import {
   type StatItem,
   type TutorialTrack
 } from '~/services/statsService'
+import { isDemoEnabled } from '~/utils/demo'
 
 /**
  * VIEW-MODEL — Puente reactivo entre la vista y el modelo.
@@ -61,12 +62,16 @@ export function useLandingViewModel() {
 
   // --- Intenciones de la vista (placeholder hasta tener rutas/API) ---
 
+  // En modo demo (portafolio) no hay registro: las llamadas a la acción llevan
+  // al selector de rol de /login.
+  const isDemoMode = isDemoEnabled(useRuntimeConfig().public.demoMode)
+
   function onDonate(): void {
-    navigateTo('/register/donor')
+    navigateTo(isDemoMode ? '/login' : '/register/donor')
   }
 
   function onRegisterCenter(): void {
-    navigateTo('/register/org')
+    navigateTo(isDemoMode ? '/login' : '/register/org')
   }
 
   /** Abre el mapa público de centros (sin exigir sesión). */

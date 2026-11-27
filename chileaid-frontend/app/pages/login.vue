@@ -5,6 +5,7 @@
  */
 import { useLoginViewModel } from '~/composables/useLoginViewModel'
 import LoginForm from '~/components/auth/LoginForm.vue'
+import DemoRolePicker from '~/components/auth/DemoRolePicker.vue'
 
 const {
   email,
@@ -14,7 +15,10 @@ const {
   isFormValid,
   onSubmit,
   onDonorAccess,
-  onOrgAccess
+  onOrgAccess,
+  isDemoMode,
+  demoLoadingRole,
+  onDemoAccess
 } = useLoginViewModel()
 
 // Aviso al volver del registro de organización (CU-01): la solicitud queda
@@ -38,7 +42,10 @@ const registeredOrg = computed(() => route.query.registered === 'org')
       aria-hidden="true"
     />
 
-    <div class="relative flex w-full max-w-md flex-col items-center">
+    <div
+      class="relative flex w-full flex-col items-center"
+      :class="isDemoMode ? 'max-w-4xl' : 'max-w-md'"
+    >
       <!-- Badge superior estilo HeroSection -->
       <NuxtLink
         to="/"
@@ -60,7 +67,15 @@ const registeredOrg = computed(() => route.query.registered === 'org')
         documentación enviada.
       </div>
 
+      <DemoRolePicker
+        v-if="isDemoMode"
+        :loading-role="demoLoadingRole"
+        :error="error"
+        @select="onDemoAccess"
+      />
+
       <LoginForm
+        v-else
         v-model:email="email"
         v-model:password="password"
         :is-loading="isLoading"
